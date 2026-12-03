@@ -1,0 +1,37 @@
+services:
+  db:
+    image: mysql:8.0
+    container_name: educonnect-db
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: educonnect
+      MYSQL_USER: educonnect
+      MYSQL_PASSWORD: educonnect
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # executado automaticamente na primeira inicialização do volume
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      # 127.0.0.1 (TCP) só responde quando o servidor definitivo está no ar,
+      # e não durante o servidor temporário da inicialização.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  api:
+    build: .
+    container_name: educonnect-api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql+pymysql://educonnect:educonnect@db:3306/educonnect
+    ports:
+      - "8000:8000"
+    restart: on-failure
+
+volumes:
+  mysql_data:
